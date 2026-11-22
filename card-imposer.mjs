@@ -52,7 +52,7 @@ const backSheets = await renderSheets(cards.map((card) => card.backSvg || backPn
 await writeFile(cardInfoPath, await renderCardInfo(cards, backPng));
 await writeFile(teaserPath, await renderTeaser(cards));
 
-const child = spawn(process.execPath, [vivliostyleCliPath(), "build", htmlPath, "-s", "A4", "-o", pdfPath], {
+const child = spawn(process.execPath, [vivliostyleCliPath(), "build", htmlPath, "-s", "A4", "-o", pdfPath, ...process.argv.slice(3)], {
   stdio: "inherit",
   shell: false,
 });
