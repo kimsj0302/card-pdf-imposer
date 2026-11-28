@@ -42,7 +42,10 @@ for (const row of rows) {
   const quantity = Number.parseInt(row.quantity || "0", 10);
   const svg = await readCardAsset(row, row.label);
   const backSvg = row.back_label ? await readCardAsset(row, row.back_label) : null;
-  for (let index = 0; index < quantity; index += 1) cards.push({ ...row, svg, backSvg });
+  for (let index = 0; index < quantity; index += 1) {
+    const variant = row.svg_file && path.join(root, "svg", `${path.basename(row.svg_file, ".svg")}-r${index + 1}.svg`);
+    cards.push({ ...row, svg: variant && existsSync(variant) ? await readFile(variant, "utf8") : svg, backSvg });
+  }
 }
 
 await mkdir(outDir, { recursive: true });
@@ -135,9 +138,10 @@ function splitCsvLine(line) {
 }
 
 function renderHtml(codename, cards) {
-  const items = cards.map((card) =>
-    `<article class="card" title="${esc(`${card.card_type} ${card.label}`)}">${renderCardAsset(card.svg)}</article>`,
-  );
+  const items = [
+    ...cards.map((card) => `<article class="card" title="${esc(`${card.card_type} ${card.label}`)}">${renderCardAsset(card.svg)}</article>`),
+    ...cards.filter((card) => card.backSvg).map((card) => `<article class="card" title="${esc(`${card.card_type} back`)}">${renderCardAsset(card.backSvg)}</article>`),
+  ];
   const sheets = chunk(items, 9).map((sheet) => `<section class="sheet">${sheet.join("")}</section>`);
   return `<!doctype html>
 <html lang="ko">
