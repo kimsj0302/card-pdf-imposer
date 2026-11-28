@@ -20,10 +20,10 @@ const pdfPath = path.join(outDir, `${codename}_pnp.pdf`);
 const cardInfoPath = path.join(outDir, `${codename}_card_info.png`);
 const teaserPath = path.join(outDir, `${codename}_teaser.png`);
 const backPath = path.join(outDir, "back_default.png");
-const publishDir = path.join("submodules", `p6388-${codename}`);
-const publishPnpDir = path.join(publishDir, "pnp");
-const publishTtsDir = path.join(publishDir, "tts");
-const mainPageImagePath = path.join("submodules", "project6388-page", "public", "images", "games", `${codename}.png`);
+const publishDir = path.join("submodules", "project6388-page", "public");
+const publishPnpDir = path.join(publishDir, "pnp", codename);
+const publishDownloadsDir = path.join(publishDir, "downloads", codename);
+const mainPageImagePath = path.join(publishDir, "images", "games", `${codename}.png`);
 const cardWidthMm = 63;
 const cardHeightMm = 88;
 const ttsCols = 10;
@@ -65,29 +65,25 @@ child.on("error", (error) => {
 child.on("exit", async (code) => {
   await cleanupTempFiles();
   if (code) process.exit(code);
-  await copyPublishOutputs(frontSheets, backSheets);
+  await copyPublishOutputs();
   console.log(`Saved ${pdfPath}`);
   console.log(`Saved ${cardInfoPath}`);
   console.log(`Saved ${teaserPath}`);
   for (const file of [...frontSheets, ...backSheets]) console.log(`Saved ${path.join(outDir, file.filename)}`);
-  console.log(`Copied outputs to ${publishDir}`);
+  if (existsSync(publishDir)) console.log(`Copied outputs to ${publishDir}`);
 });
 
 async function cleanupTempFiles() {
   await Promise.all([htmlPath, backPath].map((target) => rm(target, { force: true })));
 }
 
-async function copyPublishOutputs(frontSheets, backSheets) {
+async function copyPublishOutputs() {
   if (!existsSync(publishDir)) return;
   await mkdir(publishPnpDir, { recursive: true });
-  await mkdir(publishTtsDir, { recursive: true });
+  await mkdir(publishDownloadsDir, { recursive: true });
   await copyFile(pdfPath, path.join(publishPnpDir, "pnp.pdf"));
-  await copyFile(cardInfoPath, path.join(publishDir, `${titleCase(codename)}_card_info.png`));
-  await copyFile(teaserPath, path.join(publishDir, `${titleCase(codename)}_teaser.png`));
+  await copyFile(cardInfoPath, path.join(publishDownloadsDir, `${titleCase(codename)}_card_info.png`));
   if (existsSync(path.dirname(mainPageImagePath))) await copyFile(teaserPath, mainPageImagePath);
-  for (const file of [...frontSheets, ...backSheets]) {
-    await copyFile(path.join(outDir, file.filename), path.join(publishTtsDir, file.filename));
-  }
 }
 
 function rawFileIndex(manifest) {
