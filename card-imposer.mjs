@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
+import { cardInfoPairs } from "./card-info-pairs.mjs";
 
 const codename = process.argv[2];
 if (!codename || !/^[a-z0-9_-]+$/i.test(codename)) {
@@ -229,7 +230,7 @@ async function drawSvgCard(ctx, asset, x, y, width, height) {
 }
 
 async function renderCardInfo(cards, backPng) {
-  const pairs = rows;
+  const pairs = cardInfoPairs(rows);
   const cols = Math.min(3, pairs.length);
   const thumbW = 96;
   const thumbH = Math.round(thumbW * (cardHeightMm / cardWidthMm));
@@ -247,15 +248,16 @@ async function renderCardInfo(cards, backPng) {
   ctx.fillText(`${codename} card info`, pad, pad + 28);
 
   for (let index = 0; index < pairs.length; index += 1) {
-    const row = pairs[index];
+    const { row, backRow } = pairs[index];
     const card = cards.find((item) => item.card_id === row.card_id);
+    const pairedBack = backRow && cards.find((item) => item.card_id === backRow.card_id);
     const x = pad + (index % cols) * (pairW + gap);
     const y = pad + headerH + Math.floor(index / cols) * (pairH + gap);
     ctx.fillStyle = "#111827";
     ctx.font = "16px Arial";
     ctx.fillText(`${row.label} x${row.quantity}`, x, y + 20);
     await drawSvgCard(ctx, card.svg, x + 10, y + 42, thumbW, thumbH);
-    await drawSvgCard(ctx, card.backSvg || backPng, x + 10 + thumbW + 44, y + 42, thumbW, thumbH);
+    await drawSvgCard(ctx, card.backSvg || pairedBack?.svg || backPng, x + 10 + thumbW + 44, y + 42, thumbW, thumbH);
   }
   return canvas.toBuffer("image/png");
 }
