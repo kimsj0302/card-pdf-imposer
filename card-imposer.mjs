@@ -310,7 +310,7 @@ function isTrue(value) {
 
 function diverseCards(cards, limit = 12) {
   const groups = new Map();
-  for (const card of new Map(cards.map((item) => [`${item.template_id}:${item.label}`, item])).values()) {
+  for (const card of new Map(cards.map((item) => [Buffer.isBuffer(item.svg) ? item.svg.toString('base64') : item.svg, item])).values()) {
     const key = card.card_type || card.template_id || "card";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(card);
