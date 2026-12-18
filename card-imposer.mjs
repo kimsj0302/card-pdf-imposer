@@ -6,6 +6,7 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { cardInfoPairs } from "./card-info-pairs.mjs";
 
 const codename = process.argv[2];
+const localOnly = process.argv.includes("--local-only");
 if (!codename || !/^[a-z0-9_-]+$/i.test(codename)) {
   console.error("Usage: node submodules/card-printing/card-imposer.mjs <codename>");
   process.exit(1);
@@ -56,7 +57,7 @@ const backSheets = await renderSheets(cards.map((card) => card.backSvg || backPn
 await writeFile(cardInfoPath, await renderCardInfo(cards, backPng));
 await writeFile(teaserPath, await renderTeaser(cards));
 
-const child = spawn(process.execPath, [vivliostyleCliPath(), "build", htmlPath, "-s", "A4", "-o", pdfPath, ...process.argv.slice(3)], {
+const child = spawn(process.execPath, [vivliostyleCliPath(), "build", htmlPath, "-s", "A4", "-o", pdfPath, ...process.argv.slice(3).filter((arg) => arg !== "--local-only")], {
   stdio: "inherit",
   shell: false,
 });
@@ -68,12 +69,12 @@ child.on("error", (error) => {
 child.on("exit", async (code) => {
   await cleanupTempFiles();
   if (code) process.exit(code);
-  await copyPublishOutputs();
+  if (!localOnly) await copyPublishOutputs();
   console.log(`Saved ${pdfPath}`);
   console.log(`Saved ${cardInfoPath}`);
   console.log(`Saved ${teaserPath}`);
   for (const file of [...frontSheets, ...backSheets]) console.log(`Saved ${path.join(outDir, file.filename)}`);
-  if (existsSync(publishDir)) console.log(`Copied outputs to ${publishDir}`);
+  if (!localOnly && existsSync(publishDir)) console.log(`Copied outputs to ${publishDir}`);
 });
 
 async function cleanupTempFiles() {
@@ -231,15 +232,16 @@ async function drawSvgCard(ctx, asset, x, y, width, height) {
 
 async function renderCardInfo(cards, backPng) {
   const pairs = cardInfoPairs(rows);
-  const cols = Math.min(3, pairs.length);
+  const cols = Math.min(6, pairs.length);
   const thumbW = 96;
   const thumbH = Math.round(thumbW * (cardHeightMm / cardWidthMm));
-  const pairW = thumbW * 2 + 64;
-  const pairH = thumbH + 70;
+  const cellW = thumbW + 32;
+  const cellH = thumbH + 70;
   const pad = 20;
   const gap = 16;
   const headerH = 48;
-  const canvas = createCanvas(pad * 2 + cols * pairW + (cols - 1) * gap, pad * 2 + headerH + Math.ceil(pairs.length / cols) * pairH + (Math.ceil(pairs.length / cols) - 1) * gap);
+  const sectionH = headerH + Math.ceil(pairs.length / cols) * (cellH + gap);
+  const canvas = createCanvas(pad * 2 + cols * cellW + (cols - 1) * gap, pad * 2 + sectionH * 2);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -247,17 +249,22 @@ async function renderCardInfo(cards, backPng) {
   ctx.font = "24px Arial";
   ctx.fillText(`${codename} card info`, pad, pad + 28);
 
-  for (let index = 0; index < pairs.length; index += 1) {
-    const { row, backRow } = pairs[index];
-    const card = cards.find((item) => item.card_id === row.card_id);
-    const pairedBack = backRow && cards.find((item) => item.card_id === backRow.card_id);
-    const x = pad + (index % cols) * (pairW + gap);
-    const y = pad + headerH + Math.floor(index / cols) * (pairH + gap);
-    ctx.fillStyle = "#111827";
-    ctx.font = "16px Arial";
-    ctx.fillText(`${row.label} x${row.quantity}`, x, y + 20);
-    await drawSvgCard(ctx, card.svg, x + 10, y + 42, thumbW, thumbH);
-    await drawSvgCard(ctx, card.backSvg || pairedBack?.svg || backPng, x + 10 + thumbW + 44, y + 42, thumbW, thumbH);
+  for (const [sideIndex, side] of ["front", "back"].entries()) {
+    if (sideIndex) {
+      ctx.font = "20px Arial";
+      ctx.fillText("BACKS", pad, pad + sectionH - 8);
+    }
+    for (let index = 0; index < pairs.length; index += 1) {
+      const { row, backRow } = pairs[index];
+      const card = cards.find((item) => item.card_id === row.card_id);
+      const pairedBack = backRow && cards.find((item) => item.card_id === backRow.card_id);
+      const x = pad + (index % cols) * (cellW + gap);
+      const y = pad + headerH + sideIndex * sectionH + Math.floor(index / cols) * (cellH + gap);
+      ctx.fillStyle = "#111827";
+      ctx.font = "16px Arial";
+      ctx.fillText(`${row.label} x${row.quantity}`, x, y + 20);
+      await drawSvgCard(ctx, side === "front" ? card.svg : card.backSvg || pairedBack?.svg || backPng, x + 10, y + 42, thumbW, thumbH);
+    }
   }
   return canvas.toBuffer("image/png");
 }
