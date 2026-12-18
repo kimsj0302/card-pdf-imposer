@@ -145,6 +145,7 @@ function renderHtml(codename, cards, referenceSvg) {
     ...cards.filter((card) => card.backSvg).map((card) => `<article class="card" title="${esc(`${card.card_type} back`)}">${renderCardAsset(card.backSvg)}</article>`),
   ];
   const sheets = chunk(items, 9).map((sheet) => `<section class="sheet">${sheet.join("")}</section>`);
+  if (referenceSvg) sheets.push(`<section class="sheet">${Array.from({ length: codename === "enceladus" ? 4 : 1 }, () => `<article class="card">${renderCardAsset(referenceSvg)}</article>`).join("")}</section>`);
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -173,14 +174,10 @@ function renderHtml(codename, cards, referenceSvg) {
     }
     .card svg, .card img { display: block; width: 63mm; height: 88mm; }
     .card.blank { outline: none; }
-    .reference-sheet { display: block; }
-    .reference-card { width: 88mm; height: 63mm; outline: .15mm solid rgb(0 0 0 / .32); }
-    .reference-card img { display: block; width: 88mm; height: 63mm; }
   </style>
 </head>
 <body>
 ${sheets.join("\n")}
-${referenceSvg ? `<section class="sheet reference-sheet"><article class="reference-card">${renderCardAsset(referenceSvg)}</article></section>` : ""}
 </body>
 </html>
 `;
