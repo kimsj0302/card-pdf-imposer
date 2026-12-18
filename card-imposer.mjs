@@ -143,9 +143,9 @@ function renderHtml(codename, cards, referenceSvg) {
   const items = [
     ...cards.map((card) => `<article class="card" title="${esc(`${card.card_type} ${card.label}`)}">${renderCardAsset(card.svg)}</article>`),
     ...cards.filter((card) => card.backSvg).map((card) => `<article class="card" title="${esc(`${card.card_type} back`)}">${renderCardAsset(card.backSvg)}</article>`),
+    ...(referenceSvg ? Array.from({ length: codename === "enceladus" ? 4 : 1 }, () => `<article class="card">${renderCardAsset(referenceSvg)}</article>`) : []),
   ];
   const sheets = chunk(items, 9).map((sheet) => `<section class="sheet">${sheet.join("")}</section>`);
-  if (referenceSvg) sheets.push(`<section class="sheet">${Array.from({ length: codename === "enceladus" ? 4 : 1 }, () => `<article class="card">${renderCardAsset(referenceSvg)}</article>`).join("")}</section>`);
   return `<!doctype html>
 <html lang="ko">
 <head>
