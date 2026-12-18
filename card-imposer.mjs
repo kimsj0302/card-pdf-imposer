@@ -21,6 +21,7 @@ const pdfPath = path.join(outDir, `${codename}_pnp.pdf`);
 const cardInfoPath = path.join(outDir, `${codename}_card_info.png`);
 const teaserPath = path.join(outDir, `${codename}_teaser.png`);
 const backPath = path.join(outDir, "back_default.png");
+const referencePath = path.join(root, "svg", "back-reference-landscape.svg");
 const publishDir = path.join("submodules", "project6388-page", "public");
 const publishPnpDir = path.join(publishDir, "pnp", codename);
 const publishDownloadsDir = path.join(publishDir, "downloads", codename);
@@ -51,7 +52,7 @@ for (const row of rows) {
 
 await mkdir(outDir, { recursive: true });
 await writeFile(backPath, backPng);
-await writeFile(htmlPath, renderHtml(codename, cards), "utf8");
+await writeFile(htmlPath, renderHtml(codename, cards, existsSync(referencePath) ? await readFile(referencePath, "utf8") : ""), "utf8");
 const frontSheets = await renderSheets(cards.map((card) => card.svg), "front_sheet");
 const backSheets = await renderSheets(cards.map((card) => card.backSvg || backPng), "back_sheet");
 await writeFile(cardInfoPath, await renderCardInfo(cards, backPng));
@@ -138,7 +139,7 @@ function splitCsvLine(line) {
   return cells;
 }
 
-function renderHtml(codename, cards) {
+function renderHtml(codename, cards, referenceSvg) {
   const items = [
     ...cards.map((card) => `<article class="card" title="${esc(`${card.card_type} ${card.label}`)}">${renderCardAsset(card.svg)}</article>`),
     ...cards.filter((card) => card.backSvg).map((card) => `<article class="card" title="${esc(`${card.card_type} back`)}">${renderCardAsset(card.backSvg)}</article>`),
@@ -172,10 +173,14 @@ function renderHtml(codename, cards) {
     }
     .card svg, .card img { display: block; width: 63mm; height: 88mm; }
     .card.blank { outline: none; }
+    .reference-sheet { display: block; }
+    .reference-card { width: 88mm; height: 63mm; outline: .15mm solid rgb(0 0 0 / .32); }
+    .reference-card img { display: block; width: 88mm; height: 63mm; }
   </style>
 </head>
 <body>
 ${sheets.join("\n")}
+${referenceSvg ? `<section class="sheet reference-sheet"><article class="reference-card">${renderCardAsset(referenceSvg)}</article></section>` : ""}
 </body>
 </html>
 `;
